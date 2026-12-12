@@ -61,7 +61,7 @@ func init() {
 }
 
 // yomiReadLinesScale is the capture resolution for yomi reads.
-const yomiReadLinesScale = 3
+const yomiReadLinesScale = 5
 
 // yomiEngine builds the engine once. Every model loads from weights embedded
 // in the binary, so the only error is a corrupt build.
