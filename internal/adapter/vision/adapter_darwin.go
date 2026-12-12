@@ -145,9 +145,23 @@ func (a *Adapter) DetectElements(
 	return elements, nil
 }
 
-// AccurateReadDiffers is true. Vision's accurate recognizer gets small text
-// right where the fast one misreads it.
-func (a *Adapter) AccurateReadDiffers() bool { return true }
+// Hooks the yomiocr build tag replaces (recognize_yomi_darwin.go). Vision is
+// the default OCR of a capture.
+var (
+	recognizeFrame      = readFrameLinesVision
+	readTextFromCapture = readTextFromCaptureVision
+	// accurateReadDiffers is true with Vision, whose accurate recognizer gets
+	// small text right where the fast one misreads it.
+	accurateReadDiffers = true
+	// usesLinesHelper is true with Vision, which compiles a model on first use
+	// and is kept out of the daemon.
+	usesLinesHelper = true
+)
+
+// AccurateReadDiffers reports whether TextAccurate reads anything TextFast
+// doesn't. Vision's accurate recognizer gets small text right where the fast
+// one misreads it.
+func (a *Adapter) AccurateReadDiffers() bool { return accurateReadDiffers }
 
 // CaptureExcludesOwnWindows is true. Every capture asks ScreenCaptureKit to
 // skip Neru (vision_darwin.m).
@@ -462,7 +476,7 @@ func (a *Adapter) ReadText(ctx context.Context, rect image.Rectangle) (string, e
 	go func() {
 		defer readTextMu.Unlock()
 
-		text, err := readTextNow(rect.Inset(-readTextPadding), timeout)
+		text, err := readTextFromCapture(ctx, rect.Inset(-readTextPadding), timeout)
 		done <- result{text: text, err: err}
 	}()
 
@@ -510,8 +524,13 @@ func joinLines(lines [][]ports.TextPiece) string {
 	return text.String()
 }
 
-// readTextNow captures region and reads it.
-func readTextNow(region image.Rectangle, timeout C.int64_t) (string, error) {
+// readTextFromCaptureVision captures region and reads it with Vision's fast
+// recognizer.
+func readTextFromCaptureVision(
+	_ context.Context,
+	region image.Rectangle,
+	timeout C.int64_t,
+) (string, error) {
 	cgRect := C.CGRect{
 		origin: C.CGPoint{x: C.double(region.Min.X), y: C.double(region.Min.Y)},
 		size:   C.CGSize{width: C.double(region.Dx()), height: C.double(region.Dy())},
@@ -534,8 +553,11 @@ func readTextNow(region image.Rectangle, timeout C.int64_t) (string, error) {
 	return C.GoString(cText), nil
 }
 
-// readLinesScale is ReadLines' capture resolution, Retina's 2x.
-const readLinesScale = 2
+// readLinesScale is ReadLines' capture resolution in pixels per point, Retina's
+// 2x. It is a var so the yomi build can raise it: a lone punctuation glyph at
+// 2x sits under yomi's confidence floor, and more pixels per glyph is the only
+// lever on that (recognize_yomi_darwin.go).
+var readLinesScale = 2
 
 // ReadLines captures region and reads it with the recognizer that level picks.
 func (a *Adapter) ReadLines(
@@ -559,7 +581,7 @@ func (a *Adapter) ReadLines(
 
 	var lines [][]ports.TextPiece
 
-	inHelper := level == ports.TextAccurate && a.linesHelper != ""
+	inHelper := level == ports.TextAccurate && a.linesHelper != "" && usesLinesHelper
 	if inHelper {
 		lines, err = a.readLinesInHelper(ctx, region, timeout)
 	} else {
@@ -602,6 +624,15 @@ func (a *Adapter) readLinesHere(
 
 // readFrameLines reads a capture's text within ctx's deadline.
 func readFrameLines(
+	ctx context.Context,
+	frame readFrame,
+	level ports.TextLevel,
+) ([][]ports.TextPiece, error) {
+	return recognizeFrame(ctx, frame, level)
+}
+
+// readFrameLinesVision reads a capture's text with Apple Vision.
+func readFrameLinesVision(
 	ctx context.Context,
 	frame readFrame,
 	level ports.TextLevel,

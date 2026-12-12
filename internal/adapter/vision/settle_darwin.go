@@ -54,7 +54,7 @@ func captureReadFrame(ctx context.Context, region image.Rectangle) (readFrame, e
 
 	var captured C.CGRect
 
-	captureImage := C.NeruCaptureRectAtScale(cRect(region), readLinesScale, &captured, timeout)
+	captureImage := C.NeruCaptureRectAtScale(cRect(region), C.double(readLinesScale), &captured, timeout)
 	if uintptr(captureImage) == 0 {
 		return nil, derrors.New(derrors.CodeActionFailed, "failed to capture the region to read")
 	}
