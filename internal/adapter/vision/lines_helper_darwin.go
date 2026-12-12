@@ -97,7 +97,7 @@ func (a *Adapter) readLinesInHelper(
 
 	var captured C.CGRect
 
-	cgImage := C.NeruCaptureRectAtScale(cRect(region), readLinesScale, &captured, timeout)
+	cgImage := C.NeruCaptureRectAtScale(cRect(region), C.double(readLinesScale), &captured, timeout)
 	if uintptr(cgImage) == 0 {
 		return nil, derrors.New(derrors.CodeActionFailed, "failed to capture the region to read")
 	}

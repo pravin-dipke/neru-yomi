@@ -14,6 +14,8 @@ import (
 	"context"
 	"image"
 	"math"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -535,7 +537,16 @@ func readTextNow(region image.Rectangle, timeout C.int64_t) (string, error) {
 }
 
 // readLinesScale is ReadLines' capture resolution, Retina's 2x.
-const readLinesScale = 2
+//
+// Experiment: NERU_READ_SCALE overrides it, so this stock tree reads at 2x or
+// 3x without a rebuild. Stock behavior is unchanged when it is unset.
+var readLinesScale = 2
+
+func init() {
+	if value, err := strconv.Atoi(os.Getenv("NERU_READ_SCALE")); err == nil && value > 0 {
+		readLinesScale = value
+	}
+}
 
 // ReadLines captures region and reads it with the recognizer that level picks.
 func (a *Adapter) ReadLines(
