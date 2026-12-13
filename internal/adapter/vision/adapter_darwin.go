@@ -14,6 +14,8 @@ import (
 	"context"
 	"image"
 	"math"
+	"os"
+	"strconv"
 	"time"
 	"unsafe"
 
@@ -323,6 +325,19 @@ func (a *Adapter) ReadText(_ context.Context, _ image.Rectangle) (string, error)
 // readLinesScale is ReadLines' capture resolution, Retina's 2x.
 const readLinesScale = 2
 
+// lineReadScale is the resolution a line read captures at, in pixels per
+// point. Retina's 2x reads the pixels the display drew. More is an upscale of
+// them, which reads worse and costs capture time. NERU_LINE_READ_SCALE
+// overrides it.
+var lineReadScale = func() float64 {
+	value, err := strconv.ParseFloat(os.Getenv("NERU_LINE_READ_SCALE"), 64)
+	if err != nil || value < 1 {
+		return 2
+	}
+
+	return value
+}()
+
 // ReadLines captures region and has yomi read it. Both levels read the same
 // way, since one pass reads every script accurately.
 func (a *Adapter) ReadLines(
@@ -359,7 +374,7 @@ func (a *Adapter) readLinesHere(
 	region image.Rectangle,
 	level ports.TextLevel,
 ) ([][]ports.TextPiece, error) {
-	frame, err := captureReadFrame(ctx, region)
+	frame, err := captureReadFrameAtScale(ctx, region, lineReadScale)
 	if err != nil {
 		return nil, err
 	}
@@ -402,7 +417,7 @@ func (a *Adapter) ReadLinesOnceChanged(
 	defer releaseFrame(before)
 
 	frame, unchanged, err := captureOnceChanged(ctx, before, remembered, settleFrames[readFrame]{
-		capture: func() (readFrame, error) { return captureReadFrame(ctx, region) },
+		capture: func() (readFrame, error) { return captureReadFrameAtScale(ctx, region, lineReadScale) },
 		same:    sameFrame,
 		release: releaseFrame,
 	})

@@ -47,6 +47,16 @@ func sameFrame(a, b readFrame) bool {
 
 // captureReadFrame captures region at readLinesScale within ctx's deadline.
 func captureReadFrame(ctx context.Context, region image.Rectangle) (readFrame, error) {
+	return captureReadFrameAtScale(ctx, region, readLinesScale)
+}
+
+// captureReadFrameAtScale captures region at scale pixels per point within
+// ctx's deadline.
+func captureReadFrameAtScale(
+	ctx context.Context,
+	region image.Rectangle,
+	scale float64,
+) (readFrame, error) {
 	timeout, err := captureTimeoutMS(ctx)
 	if err != nil {
 		return nil, err
@@ -54,7 +64,7 @@ func captureReadFrame(ctx context.Context, region image.Rectangle) (readFrame, e
 
 	var captured C.CGRect
 
-	captureImage := C.NeruCaptureRectAtScale(cRect(region), readLinesScale, &captured, timeout)
+	captureImage := C.NeruCaptureRectAtScale(cRect(region), C.double(scale), &captured, timeout)
 	if uintptr(captureImage) == 0 {
 		return nil, derrors.New(derrors.CodeActionFailed, "failed to capture the region to read")
 	}
