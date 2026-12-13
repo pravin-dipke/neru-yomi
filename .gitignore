@@ -43,6 +43,10 @@ config.toml
 
 .direnv/
 
+# Local yomi copy linked by go.mod's replace, recreated from
+# third_party/yomi.patch. See third_party/README.md.
+third_party/yomi/
+
 # golangci-lint cache. The justfile points it here so every checkout gets its
 # own and none can poison another's — see the GOLANGCI_LINT_CACHE comment there.
 .golangci-cache/

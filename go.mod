@@ -38,3 +38,6 @@ require (
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/image v0.48.0 // indirect
 )
+
+// Local yomi with the brace floor patch, see third_party/README.md.
+replace github.com/y3owk1n/yomi => ./third_party/yomi

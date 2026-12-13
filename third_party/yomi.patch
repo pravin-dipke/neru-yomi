@@ -1,0 +1,34 @@
+diff --git a/yomi.go b/yomi.go
+index 704d3f8..d88aecc 100644
+--- a/yomi.go
++++ b/yomi.go
+@@ -304,6 +304,20 @@ func mostlyASCII(steps []nn.Step, alpha []rune) bool {
+ // set.
+ const loneFloor = 0.5
+ 
++// punctFloor is loneFloor for a lone code brace. A brace alone on its line
++// reads at 0.48 to 0.90, so it sits under loneFloor as often as not, and an
++// icon read as a brace costs less than a lost one.
++const punctFloor = 0.0
++
++// floorFor is the confidence a one-character word of ch needs.
++func floorFor(ch rune) float32 {
++	switch ch {
++	case '}', '{':
++		return punctFloor
++	}
++	return loneFloor
++}
++
+ // gapBreak is the gap between two characters, as a share of the line's
+ // height, past which they are two words even when the recognizer read no space
+ // between them. Table columns and labels side by side sit further apart than
+@@ -335,7 +349,7 @@ func decode(steps []nn.Step, alpha []rune, stride int, r image.Rectangle, w int,
+ 		prev  int
+ 	)
+ 	flush := func() {
+-		if len(cur) == 0 || len(cur) == 1 && conf < loneFloor {
++		if len(cur) == 0 || len(cur) == 1 && conf < floorFor(cur[0]) {
+ 			cur, at = nil, nil
+ 			return
+ 		}
